@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Sunnah Ads</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root { 
+            --primary-color: #2ecc71; 
+            --secondary-color: #27ae60; 
+            --background: #f8f9fa; 
+            --card-bg: #ffffff; 
+            --text-primary: #2c3e50; 
+            --text-secondary: #7f8c8d; 
+            --border-color: #e0e0e0; 
+            --error-color: #e74c3c; 
+            --warning-color: #f39c12; 
+        }
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            background: var(--background); 
+            color: var(--text-primary); 
+            overflow-x: hidden; 
+            padding-bottom: 80px; 
+            -webkit-tap-highlight-color: transparent;
+            min-height: 100vh;
+        }
+        
+        #app-loader { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            right: 0; 
+            bottom: 0; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            z-index: 10000; 
+        }
+        .spinner { 
+            width: 50px; 
+            height: 50px; 
+            border: 4px solid rgba(255, 255, 255, 0.3); 
+            border-top-color: white; 
+            border-radius: 50%; 
+            animation: spin 1s linear infinite; 
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loading-txt { 
+            color: white; 
+            margin-top: 15px; 
+            font-weight: 600; 
+        }
+
+        .profile-header { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            padding: 30px 20px 25px; 
+            text-align: center; 
+            color: white; 
+            border-bottom-left-radius: 20px; 
+            border-bottom-right-radius: 20px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); 
+        }
+        #user-photo { 
+            width: 80px; 
+            height: 80px; 
+            border-radius: 50%; 
+            border: 3px solid white; 
+            object-fit: cover; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); 
+            background: rgba(255,255,255,0.2);
+        }
+        #user-name { 
+            margin-top: 10px; 
+            font-size: 20px; 
+            font-weight: 600; 
+        }
+        .balance-box { 
+            background: rgba(255,255,255,0.2); 
+            padding: 8px 15px; 
+            border-radius: 20px; 
+            display: inline-block; 
+            margin-top: 10px; 
+            backdrop-filter: blur(5px); 
+            font-size: 16px;
+        }
+
+        #main-content { padding: 20px; }
+        .page { display: none; animation: fadeIn 0.3s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(10px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+
+        .stats-grid { 
+            display: grid; 
+            grid-template-columns: repeat(2, 1fr); 
+            gap: 15px; 
+            margin-top: 10px; 
+        }
+        .stat-card { 
+            background: var(--card-bg); 
+            padding: 15px; 
+            border-radius: 15px; 
+            text-align: center; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05); 
+            transition: transform 0.2s;
+        }
+        .stat-card:active { transform: scale(0.98); }
+        .stat-card i { 
+            font-size: 24px; 
+            color: var(--primary-color); 
+            margin-bottom: 8px; 
+        }
+        .stat-card h3 { 
+            font-size: 12px; 
+            color: var(--text-secondary); 
+            margin: 5px 0;
+        }
+        .stat-card p { 
+            font-size: 18px; 
+            font-weight: 700; 
+            color: var(--text-primary); 
+        }
+
+        .card { 
+            background: var(--card-bg); 
+            padding: 20px; 
+            border-radius: 15px; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05); 
+            margin-bottom: 15px; 
+        }
+        .card h3 { 
+            font-size: 18px; 
+            margin-bottom: 15px; 
+            color: var(--text-primary); 
+            border-bottom: 1px solid #eee; 
+            padding-bottom: 10px; 
+        }
+
+        .task-item { 
+            display: flex; 
+            align-items: center; 
+            gap: 12px; 
+            padding: 12px; 
+            background: #f8f9fa; 
+            border-radius: 12px; 
+            margin-bottom: 10px; 
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .task-item:active { transform: scale(0.98); }
+        .task-item img { 
+            width: 40px; 
+            height: 40px; 
+            object-fit: contain; 
+        }
+        .task-details { flex: 1; }
+        .task-details h4 { 
+            font-size: 14px; 
+            margin-bottom: 2px; 
+        }
+        .task-details span { 
+            font-size: 12px; 
+            color: var(--primary-color); 
+            font-weight: 600; 
+        }
+
+        .action-btn { 
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); 
+            color: white; 
+            border: none; 
+            padding: 12px; 
+            border-radius: 10px; 
+            font-weight: 600; 
+            width: 100%; 
+            cursor: pointer; 
+            transition: 0.2s; 
+            font-size: 14px;
+        }
+        .action-btn:active { transform: scale(0.98); }
+        .action-btn:disabled { 
+            background: #95a5a6; 
+            cursor: not-allowed; 
+            opacity: 0.6;
+        }
+        .btn-sm { 
+            width: auto; 
+            padding: 6px 15px; 
+            font-size: 12px; 
+            border-radius: 20px; 
+        }
+        
+        input, select { 
+            width: 100%; 
+            padding: 12px; 
+            border: 1px solid var(--border-color); 
+            border-radius: 10px; 
+            margin-bottom: 10px; 
+            font-family: inherit; 
+            font-size: 14px;
+        }
+        input:focus, select:focus { 
+            outline: none; 
+            border-color: var(--primary-color); 
+        }
+
+        .bottom-nav { 
+            position: fixed; 
+            bottom: 0; 
+            left: 0; 
+            right: 0; 
+            background: white; 
+            display: flex; 
+            justify-content: space-around; 
+            padding: 10px 0 5px; 
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05); 
+            z-index: 100; 
+        }
+        .nav-btn { 
+            background: none; 
+            border: none; 
+            color: #95a5a6; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            font-size: 10px; 
+            gap: 4px; 
+            cursor: pointer;
+            padding: 5px 10px;
+        }
+        .nav-btn i { 
+            font-size: 20px; 
+            margin-bottom: 2px; 
+        }
+        .nav-btn.active { color: var(--primary-color); }
+
+        .popup-overlay { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            right: 0; 
+            bottom: 0; 
+            background: rgba(0,0,0,0.6); 
+            display: none; 
+            align-items: center; 
+            justify-content: center; 
+            z-index: 2000; 
+            backdrop-filter: blur(2px); 
+        }
+        .popup-overlay.show { display: flex; }
+        .popup-content { 
+            background: white; 
+            width: 90%; 
+            max-width: 400px; 
+            padding: 25px; 
+            border-radius: 15px; 
+            position: relative; 
+            text-align: center; 
+            animation: popupSlide 0.3s ease;
+        }
+        @keyframes popupSlide {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .close-popup { 
+            position: absolute; 
+            top: 10px; 
+            right: 15px; 
+            font-size: 24px; 
+            cursor: pointer; 
+            color: #aaa; 
+        }
+    </style>
+</head>
+<body>
+
+    <script>
+        const config = {
+            botUsername: "Sunnahadbot",
+            adZoneId: "10246593",
+            
+            firebaseConfig: {
+                apiKey: "AIzaSyBVIJGeNOmdtnNoAOr1mEoVBG-3u4UxkTQ",
+                authDomain: "sunnah-ads.firebaseapp.com",
+                databaseURL: "https://sunnah-ads-default-rtdb.firebaseio.com",
+                projectId: "sunnah-ads",
+                storageBucket: "sunnah-ads.firebasestorage.app",
+                messagingSenderId: "905348685422",
+                appId: "1:905348685422:web:d29aa485b898bec2a9d07f"
+            },
+
+            adValue: 30,
+            dailyAdLimit: 10,
+            referralBonus: 100,
+            welcomeBonus: 50,
+            minWithdraw: 500,
+            minReferralsForWithdraw: 15
+        };
+    </script>
+
+    <div id="app-loader">
+        <div class="spinner"></div>
+        <p id="loading-txt">Connecting...</p>
+    </div>
+
+    <div id="popup" class="popup-overlay">
+        <div class="popup-content">
+            <span class="close-popup" onclick="hidePopup()">&times;</span>
+            <div id="popup-body"></div>
+        </div>
+    </div>
+
+    <div id="app" style="display: none;">
+        <header class="profile-header">
+            <img id="user-photo" src="https://via.placeholder.com/80" alt="Profile">
+            <h2 id="user-name">Guest User</h2>
+            <div class="balance-box">
+                Balance: <span id="main-balance">0.00</span> TK
+            </div>
+        </header>
+
+        <main id="main-content">
+            
+            <div id="home-page" class="page active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <i class="fas fa-play-circle"></i>
+                        <h3>Today's Ads</h3>
+                        <p id="today-ads">0/10</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-users"></i>
+                        <h3>Referrals</h3>
+                        <p id="total-refs">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-coins"></i>
+                        <h3>Earn Wallet</h3>
+                        <p id="earn-wallet">0.00</p>
+                    </div>
+                    <div class="stat-card">
+                        <i class="fas fa-wallet"></i>
+                        <h3>Total Earned</h3>
+                        <p id="total-earned">0.00</p>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 20px; text-align: center;">
+                    <h3>Daily Task</h3>
+                    <div style="font-size: 40px; color: var(--warning-color); margin: 15px;">
+                        <i class="fas fa-gift"></i>
+                    </div>
+                    <p>Watch ads to earn money!</p>
+                    <button id="watch-ad-btn" class="action-btn" onclick="watchAd()" style="margin-top: 15px;">
+                        Watch Ad (<span id="ad-btn-count">0</span>/<span id="ad-btn-limit">0</span>)
+                    </button>
+                </div>
+            </div>
+
+            <div id="tasks-page" class="page">
+                <div class="card">
+                    <h3>Convert Balance</h3>
+                    <p>Earning Wallet: <b id="convert-wallet-val">0.00</b> TK</p>
+                    <p style="font-size: 12px; color: #777; margin-bottom: 10px;">Minimum 100 TK required to move to Main Balance.</p>
+                    <button class="action-btn" onclick="moveToMainBalance()">Move to Main Balance</button>
+                </div>
+
+                <div class="card">
+                    <h3>Bonus Tasks</h3>
+                    <div id="task-list"></div>
+                </div>
+            </div>
+
+            <div id="support-page" class="page">
+                <div class="card">
+                    <h3>Contact Us</h3>
+                    <div class="task-item" onclick="openLink('https://t.me/Sunnahad_prement')">
+                        <img src="https://cdn-icons-png.flaticon.com/512/2111/2111646.png">
+                        <div class="task-details"><h4>Payment Channel</h4><span>Join Now</span></div>
+                    </div>
+                    <div class="task-item" onclick="openLink('https://t.me/SunnhAdmin')">
+                        <img src="https://cdn-icons-png.flaticon.com/512/4233/4233830.png">
+                        <div class="task-details"><h4>Admin Support</h4><span>Message</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="profile-page" class="page">
+                <div class="card">
+                    <h3>Invite Friends</h3>
+                    <p style="font-size: 13px; margin-bottom: 10px;">Refer friends and earn <b style="color:var(--primary-color)">${config.referralBonus} TK</b> per person!</p>
+                    <input type="text" id="ref-link" readonly onclick="this.select()">
+                    <button class="action-btn" onclick="copyRefLink()">Copy Link</button>
+                </div>
+
+                <div class="card">
+                    <h3>Withdraw Money</h3>
+                    <div class="form-group">
+                        <select id="w-method">
+                            <option value="bkash">Bkash</option>
+                            <option value="nagad">Nagad</option>
+                            <option value="rocket">Rocket</option>
+                        </select>
+                        <input type="tel" id="w-number" placeholder="Mobile Number (e.g. 017xxxxx)" maxlength="11">
+                        <input type="number" id="w-amount" placeholder="Amount (Min 500)">
+                    </div>
+                    <button class="action-btn" onclick="requestWithdraw()">Submit Request</button>
+                </div>
+            </div>
+
+        </main>
+
+        <nav class="bottom-nav">
+            <button class="nav-btn active" onclick="switchPage('home-page', this)">
+                <i class="fas fa-home"></i> Home
+            </button>
+            <button class="nav-btn" onclick="switchPage('tasks-page', this)">
+                <i class="fas fa-tasks"></i> Tasks
+            </button>
+            <button class="nav-btn" onclick="switchPage('support-page', this)">
+                <i class="fas fa-headset"></i> Support
+            </button>
+            <button class="nav-btn" onclick="switchPage('profile-page', this)">
+                <i class="fas fa-user"></i> Profile
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        const tg = window.Telegram?.WebApp || { 
+            ready: () => {}, 
+            expand: () => {},
+            showAlert: (msg) => alert(msg),
+            initDataUnsafe: { user: null, start_param: null },
+            openLink: null
+        };
+        
+        let db;
+        let adScriptLoaded = false;
+        
+        let userData = {
+            id: 0,
+            firstName: 'Guest',
+            balance: 0,
+            earnWallet: 0,
+            referrals: 0,
+            totalEarned: 0,
+            todayAds: 0,
+            lastAdDate: '',
+            completedTasks: {}
+        };
+
+        async function initApp() {
+            try {
+                updateLoadingText('Initializing...');
+                tg.ready();
+                tg.expand();
+                
+                updateLoadingText('Connecting to database...');
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(config.firebaseConfig);
+                }
+                db = firebase.database();
+
+                updateLoadingText('Loading user data...');
+                const tgUser = tg.initDataUnsafe?.user;
+                
+                if (tgUser) {
+                    userData.id = tgUser.id;
+                    userData.firstName = tgUser.first_name || 'User';
+                    if (tgUser.photo_url) {
+                        document.getElementById('user-photo').src = tgUser.photo_url;
+                    }
+                } else {
+                    userData.id = Date.now();
+                    console.warn("Running in test mode");
+                }
+
+                await syncUserdata();
+                
+                updateLoadingText('Loading ad network...');
+                await loadAdScript();
+                
+                updateUI();
+                renderTasks();
+
+                setTimeout(() => {
+                    document.getElementById('app-loader').style.display = 'none';
+                    document.getElementById('app').style.display = 'block';
+                }, 500);
+
+            } catch (error) {
+                console.error('Init Error:', error);
+                updateLoadingText('Error: ' + error.message);
+                setTimeout(() => {
+                    if (confirm('Failed to load. Retry?')) {
+                        location.reload();
+                    }
+                }, 2000);
+            }
+        }
+
+        function updateLoadingText(text) {
+            const el = document.getElementById('loading-txt');
+            if (el) el.innerText = text;
+        }
+
+        async function syncUserdata() {
+            try {
+                const userRef = db.ref('users/' + userData.id);
+                const snapshot = await userRef.once('value');
+                
+                if (snapshot.exists()) {
+                    const data = snapshot.val();
+                    userData = { ...userData, ...data };
+                    
+                    const today = new Date().toDateString();
+                    if (userData.lastAdDate !== today) {
+                        userData.todayAds = 0;
+                        userData.lastAdDate = today;
+                        await saveData();
+                    }
+                } else {
+                    const today = new Date().toDateString();
+                    userData.lastAdDate = today;
+                    userData.balance = config.welcomeBonus;
+                    
+                    const startParam = tg.initDataUnsafe?.start_param;
+                    if (startParam && startParam != userData.id) {
+                        const referrerRef = db.ref('users/' + startParam);
+                        await referrerRef.child('referrals').transaction(val => (val || 0) + 1);
+                        await referrerRef.child('balance').transaction(val => (val || 0) + config.referralBonus);
+                    }
+
+                    await userRef.set(userData);
+                    showPopup(`<h3>🎉 Welcome!</h3><p>You received <b>${config.welcomeBonus} TK</b> welcome bonus!</p>`);
+                }
+            } catch (error) {
+                console.error('Sync Error:', error);
+                throw error;
+            }
+        }
+
+        async function saveData() {
+            try {
+                if (userData.id) {
+                    await db.ref('users/' + userData.id).update(userData);
+                    updateUI();
+                }
+     } catch (error) {
+                console.error('Save Error:', error);
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('user-name').innerText = userData.firstName;
+            document.getElementById('main-balance').innerText = userData.balance.toFixed(2);
+            document.getElementById('earn-wallet').innerText = userData.earnWallet.toFixed(2);
+            document.getElementById('convert-wallet-val').innerText = userData.earnWallet.toFixed(2);
+            document.getElementById('total-earned').innerText = userData.totalEarned.toFixed(2);
+            document.getElementById('total-refs').innerText = userData.referrals;
+            document.getElementById('today-ads').innerText = `${userData.todayAds}/${config.dailyAdLimit}`;
+            
+            document.getElementById('ad-btn-count').innerText = userData.todayAds;
+            document.getElementById('ad-btn-limit').innerText = config.dailyAdLimit;
+            
+            const refLink = `https://t.me/${config.botUsername}?start=${userData.id}`;
+            document.getElementById('ref-link').value = refLink;
+
+            const watchBtn = document.getElementById('watch-ad-btn');
+            if (userData.todayAds >= config.dailyAdLimit) {
+                watchBtn.disabled = true;
+                watchBtn.innerText = "✓ Task Completed Today";
+                watchBtn.style.background = "#95a5a6";
+            } else {
+                watchBtn.disabled = false;
+                watchBtn.style.background = "";
+                watchBtn.innerHTML = `Watch Ad (${userData.todayAds}/${config.dailyAdLimit})`;
+            }
+        }
+
+        function loadAdScript() {
+            return new Promise((resolve) => {
+                try {
+                    const script = document.createElement('script');
+                    script.src = '//libtl.com/sdk.js';
+                    script.setAttribute('data-zone', config.adZoneId);
+                    script.setAttribute('data-sdk', 'show_' + config.adZoneId);
+                    script.async = true;
+                    
+                    script.onload = () => {
+                        adScriptLoaded = true;
+                        console.log('Ad script loaded');
+                        resolve();
+                    };
+                    
+                    script.onerror = () => {
+                        console.warn('Ad script failed');
+                        resolve();
+                    };
+                    
+                    document.body.appendChild(script);
+                    setTimeout(resolve, 3000);
+                } catch (error) {
+                    console.error('Ad Load Error:', error);
+                    resolve();
+                }
+            });
+        }
+
+        async function watchAd() {
+            if (userData.todayAds >= config.dailyAdLimit) {
+                tg.showAlert("You've reached today's ad limit!");
+                return;
+            }
+
+            const btn = document.getElementById('watch-ad-btn');
+            btn.disabled = true;
+            btn.innerText = "⏳ Loading Ad...";
+
+            try {
+                const showAd = window['show_' + config.adZoneId];
+                
+                if (typeof showAd === 'function') {
+                    await showAd();
+                    
+                    userData.earnWallet += config.adValue;
+                    userData.totalEarned += config.adValue;
+                    userData.todayAds++;
+                    await saveData();
+                    
+                    showPopup(`<h3>✅ Success!</h3><p><b>${config.adValue} TK</b> added to Earn Wallet.</p>`);
+                } else {
+                    throw new Error('Ad network not ready');
+                }
+            } catch (error) {
+                console.error('Ad Error:', error);
+                tg.showAlert("Ad failed to load. Please try again in a moment.");
+            } finally {
+                btn.disabled = false;
+                updateUI();
+            }
+        }
+
+        async function moveToMainBalance() {
+            if (userData.earnWallet < 100) {
+                tg.showAlert("Minimum 100 TK required to convert.");
+                return;
+            }
+            
+            const amount = userData.earnWallet;
+            userData.balance += amount;
+            userData.earnWallet = 0;
+            await saveData();
+            
+            showPopup(`<h3>✅ Success!</h3><p><b>${amount.toFixed(2)} TK</b> transferred to main wallet.</p>`);
+        }
+
+        async function requestWithdraw() {
+            const method = document.getElementById('w-method').value;
+            const number = document.getElementById('w-number').value.trim();
+            const amount = parseFloat(document.getElementById('w-amount').value);
+
+            if (!number || !amount) {
+                tg.showAlert("Please fill all fields correctly.");
+                return;
+            }
+            
+            if (number.length < 11 || !/^01[3-9]\d{8}$/.test(number)) {
+                tg.showAlert("Please enter a valid Bangladesh mobile number.");
+                return;
+            }
+
+            if (userData.referrals < config.minReferralsForWithdraw) {
+                showPopup(`<h3>⚠️ Referral Required</h3><p>You need <b>${config.minReferralsForWithdraw}</b> referrals to withdraw.<br>You have: <b>${userData.referrals}</b></p>`);
+                return;
+            }
+
+            if (amount < config.minWithdraw) {
+                tg.showAlert(`Minimum withdrawal is ${config.minWithdraw} TK.`);
+                return;
+            }
+
+            if (amount > userData.balance) {
+                tg.showAlert("Insufficient Main Balance.");
+                return;
+            }
+
+            try {
+                const reqId = db.ref('withdrawals').push().key;
+                await db.ref('withdrawals/' + reqId).set({
+                    userId: userData.id,
+                    userName: userData.firstName,
+                    amount: amount,
+                    method: method,
+                    number: number,
+                    status: 'pending',
+                    date: new Date().toISOString()
+                });
+
+                userData.balance -= amount;
+                await saveData();
+                
+                showPopup(`<h3>✅ Request Sent!</h3><p>Your withdrawal of <b>${amount} TK</b> is pending approval.</p>`);
+                
+                document.getElementById('w-amount').value = '';
+                document.getElementById('w-number').value = '';
+            } catch (error) {
+                console.error('Withdraw Error:', error);
+                tg.showAlert("Failed to submit request. Please try again.");
+            }
+        }
+
+        const staticTasks = [
+            { id: 'yt_sub', title: 'Subscribe YouTube', reward: 50, url: 'https://youtube.com/@pyara-y7s', img: 'https://cdn-icons-png.flaticon.com/512/1384/1384060.png' },
+            { id: 'tg_join', title: 'Join Channel', reward: 50, url: 'https://t.me/Sunnahad_prement', img: 'https://cdn-icons-png.flaticon.com/512/2111/2111646.png' }
+        ];
+
+        function renderTasks() {
+            const list = document.getElementById('task-list');
+            if (!list) return;
+            
+            list.innerHTML = '';
+            
+            staticTasks.forEach(task => {
+                const isDone = userData.completedTasks && userData.completedTasks[task.id];
+                const btnHtml = isDone 
+                    ? `<button class="btn-sm" disabled style="background:#ddd; color:#555">✓ Done</button>`
+                    : `<button class="btn-sm action-btn" onclick="doTask('${task.id}', '${task.url}', ${task.reward})">Start</button>`;
+
+                list.innerHTML += `
+                    <div class="task-item">
+                        <img src="${task.img}" alt="${task.title}">
+                        <div class="task-details">
+                            <h4>${task.title}</h4>
+                            <span>+${task.reward} TK</span>
+                        </div>
+                        ${btnHtml}
+                    </div>
+                `;
+            });
+        }
+
+        function doTask(taskId, url, reward) {
+            openLink(url);
+            
+            showPopup(`<h3>⏳ Verification</h3><p>Please complete the task. Verification will complete in <b id="task-timer">8</b> seconds...</p>`);
+            
+            let countdown = 8;
+            const timer = setInterval(() => {
+                countdown--;
+                const timerEl = document.getElementById('task-timer');
+                if (timerEl) timerEl.innerText = countdown;
+                
+                if (countdown <= 0) {
+                    clearInterval(timer);
+                    completeTask(taskId, reward);
+                }
+            }, 1000);
+        }
+
+        async function completeTask(taskId, reward) {
+            if (!userData.completedTasks) userData.completedTasks = {};
+            userData.completedTasks[taskId] = true;
+            userData.balance += reward;
+            await saveData();
+            renderTasks();
+            hidePopup();
+            tg.showAlert(`✅ Task Completed! ${reward} TK Added.`);
+        }
+
+        function switchPage(pageId, btn) {
+            document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(pageId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        function showPopup(html) {
+            document.getElementById('popup-body').innerHTML = html;
+            document.getElementById('popup').classList.add('show');
+        }
+
+        function hidePopup() { 
+            document.getElementById('popup').classList.remove('show');
+        }
+        
+        function copyRefLink() {
+            const copyText = document.getElementById("ref-link");
+            copyText.select();
+            copyText.setSelectionRange(0, 99999);
+            
+            try {
+                document.execCommand("copy");
+                tg.showAlert("✅ Referral link copied!");
+            } catch (err) {
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(copyText.value).then(() => {
+                        tg.showAlert("✅ Referral link copied!");
+                    }).catch(() => {
+                        tg.showAlert("Please copy manually");
+                    });
+                }
+            }
+        }
+
+        function openLink(url) {
+            try {
+                if (tg.openLink) {
+                    tg.openLink(url);
+                } else {
+                    window.open(url, '_blank');
+                }
+            } catch (error) {
+                window.open(url, '_blank');
+            }
+        }
+
+        window.addEventListener('error', function(e) {
+            console.error('Global Error:', e.error);
+        });
+
+        window.addEventListener('unhandledrejection', function(e) {
+            console.error('Unhandled Promise:', e.reason);
+        });
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
